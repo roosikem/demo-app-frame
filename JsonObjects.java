@@ -6,7 +6,7 @@ import java.io.ByteArrayInputStream;
 import java.util.Map;
 
 /**
- * Reads a JSON file from the stencil zip into plain maps and lists with JSON-B. That keeps the JSON types (text,
+ * Reads the settings JSON into plain maps and lists with JSON-B. That keeps the JSON types (text,
  * number, true/false), so a wrong type can be reported instead of being converted.
  */
 final class JsonObjects {

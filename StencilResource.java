@@ -17,7 +17,9 @@ import jakarta.ws.rs.core.StreamingOutput;
 
 /**
  * Serves the FaceFrame stencils from {@link StencilCache}: {@code GET /api/face-frame/stencils/stencils.json},
- * {@code .../face-frame-settings.json} (when the zip has one) and {@code GET /api/face-frame/stencils/{file}}.
+ * {@code .../face-frame-settings.json} (when there are settings) and {@code GET /api/face-frame/stencils/{file}}.
+ * The app runs behind a login, so every answer is {@code private}: only the user's browser may cache it, never a
+ * shared proxy or CDN.
  */
 @Path("/face-frame/stencils")
 @RequestScoped
@@ -47,7 +49,10 @@ public class StencilResource {
     public Response get(@PathParam("path") String path, @Context Request request) {
         return cache.get(path)
                 .map(file -> respond(path, file, request))
-                .orElseGet(() -> Response.status(Response.Status.NOT_FOUND).header(NOSNIFF_HEADER, NOSNIFF).build());
+                .orElseGet(() -> Response.status(Response.Status.NOT_FOUND)
+                        .cacheControl(revalidated())
+                        .header(NOSNIFF_HEADER, NOSNIFF)
+                        .build());
     }
 
     private static Response respond(String path, StencilFile file, Request request) {
@@ -67,12 +72,19 @@ public class StencilResource {
 
     /** The JSON files are revalidated on every load so new stencils and settings appear; images are cached a day. */
     private static CacheControl cacheControl(String path) {
-        CacheControl cacheControl = new CacheControl();
         if (path.endsWith(".json")) {
-            cacheControl.setNoCache(true);
-        } else {
-            cacheControl.setMaxAge(IMAGE_MAX_AGE_SECONDS);
+            return revalidated();
         }
+        CacheControl cacheControl = new CacheControl();
+        cacheControl.setPrivate(true);
+        cacheControl.setMaxAge(IMAGE_MAX_AGE_SECONDS);
+        return cacheControl;
+    }
+
+    private static CacheControl revalidated() {
+        CacheControl cacheControl = new CacheControl();
+        cacheControl.setPrivate(true);
+        cacheControl.setNoCache(true);
         return cacheControl;
     }
 }
