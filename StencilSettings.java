@@ -1,5 +1,7 @@
 package com.demo.ejb.faceframe;
 
+import com.demo.ejb.faceframe.entity.FaceFrameSetting;
+import jakarta.json.Json;
 import jakarta.json.bind.Jsonb;
 import jakarta.json.bind.JsonbBuilder;
 
@@ -9,11 +11,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.StringJoiner;
 import java.util.TreeSet;
 
 /**
- * Checks the optional {@code face-frame-settings.json} in the stencil zip: editor settings the operations team can
- * change without a frontend release, e.g.
+ * Builds {@code face-frame-settings.json} from the rows of face_frame_setting and checks it: editor settings the
+ * operations team can change without a frontend release, e.g.
  * <pre>
  * { "features": { "stickers": true, "textMove": false },
  *   "badgeMovement": { "restrictOnText": true },
@@ -54,6 +57,16 @@ final class StencilSettings {
     }
 
     private StencilSettings() {
+    }
+
+    /** One JSON object with a field per row. */
+    static Checked check(List<FaceFrameSetting> settings) throws StencilException {
+        // the values are jsonb, so the database has already checked that each one is valid JSON
+        StringJoiner json = new StringJoiner(",", "{", "}");
+        for (FaceFrameSetting setting : settings) {
+            json.add(Json.createValue(setting.getName()) + ":" + setting.getValue());
+        }
+        return check(json.toString().getBytes(StandardCharsets.UTF_8));
     }
 
     /**

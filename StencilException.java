@@ -3,7 +3,7 @@ package com.demo.ejb.faceframe;
 import java.util.regex.Pattern;
 
 /**
- * A stencil zip that cannot be read or does not meet the stencil rules.
+ * A stencil, sticker or settings value that does not meet the rules.
  */
 public class StencilException extends Exception {
 
@@ -20,7 +20,7 @@ public class StencilException extends Exception {
         super(message, cause);
     }
 
-    /** Zip entry names come from outside: no line breaks or control characters in the log, and kept short. */
+    /** Texts from the database can contain anything: no line breaks or control characters in the log, and kept short. */
     static String printable(String text) {
         String cleaned = NOT_PRINTABLE.matcher(text).replaceAll("?");
         return cleaned.length() > MAX_NAME_IN_MESSAGE ? cleaned.substring(0, MAX_NAME_IN_MESSAGE) + "..." : cleaned;
