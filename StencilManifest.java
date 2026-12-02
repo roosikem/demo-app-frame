@@ -1,10 +1,7 @@
 package com.demo.ejb.faceframe;
 
 import com.demo.ejb.faceframe.entity.FaceFrameStencil;
-import jakarta.json.bind.Jsonb;
-import jakarta.json.bind.JsonbBuilder;
 
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -12,7 +9,7 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * Checks the texts of the stencils and stickers and writes {@code stencils.json}, the list the editor loads:
+ * Checks the texts of the stencils and stickers and builds {@code stencils.json}, the list the editor loads:
  * <pre>
  * { "version": 1, "stencils": [
  *   { "id": "img-star-ring", "file": "img-star-ring.png", "label": "Star ring",
@@ -22,9 +19,6 @@ import java.util.regex.Pattern;
  * </pre>
  */
 final class StencilManifest {
-
-    static final String FILE_NAME = "stencils.json";
-    static final String CONTENT_TYPE = "application/json";
 
     private static final int VERSION = 1;
     /**
@@ -73,8 +67,7 @@ final class StencilManifest {
         return entry(row, file);
     }
 
-    static byte[] toJson(List<Map<String, Object>> stencils, List<Map<String, Object>> stickers)
-            throws StencilException {
+    static Map<String, Object> list(List<Map<String, Object>> stencils, List<Map<String, Object>> stickers) {
         // LinkedHashMap: the fields are written in this order
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("version", VERSION);
@@ -82,12 +75,7 @@ final class StencilManifest {
         if (!stickers.isEmpty()) {
             result.put("stickers", stickers);
         }
-        try (Jsonb jsonb = JsonbBuilder.create()) {
-            return jsonb.toJson(result).getBytes(StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            // Jsonb.close() declares Exception
-            throw new StencilException(FILE_NAME + ": cannot be written", e);
-        }
+        return result;
     }
 
     private static Map<String, Object> entry(FaceFrameStencil row, String file) throws StencilException {

@@ -12,11 +12,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Builds the files for the browser from the tables face_frame_stencil and face_frame_setting: the images,
- * {@code stencils.json} and {@code face-frame-settings.json}. A row that breaks a rule is left out and logged, the
+ * Builds the data for the browser from the tables face_frame_stencil and face_frame_setting: the images, the
+ * stencil list and the settings. A row that breaks a rule is left out and logged, the
  * others are still served.
  */
 @ApplicationScoped
@@ -49,11 +50,10 @@ public class StencilDbLoader {
     }
 
     /**
-     * @return the images, {@code stencils.json} and, if there are settings, {@code face-frame-settings.json}, keyed
-     *         by path
+     * @param previousSettings used again when the settings cannot be read from the database; may be {@code null}
      */
-    public Map<String, StencilFile> load() throws StencilException {
-        Map<String, StencilFile> files = new HashMap<>();
+    public StencilData load(StencilJson previousSettings) throws StencilException {
+        Map<String, StencilFile> images = new HashMap<>();
         List<Map<String, Object>> stencils = new ArrayList<>();
         List<Map<String, Object>> stickers = new ArrayList<>();
         long totalBytes = 0;
@@ -70,22 +70,21 @@ public class StencilDbLoader {
                 byte[] data = row.getImage();
                 checkImage(path, data, sticker, totalBytes);
                 totalBytes += data.length;
-                files.put(path, StencilFile.of(data, StencilImage.CONTENT_TYPE));
+                images.put(path, StencilFile.of(data, StencilImage.CONTENT_TYPE));
                 list.add(entry);
             } catch (StencilException e) {
                 LOG.warning(() -> "face_frame_stencil, id " + StencilException.printable(row.getId()) + " left out: "
                         + e.getMessage());
             }
         }
-        files.put(StencilManifest.FILE_NAME,
-                StencilFile.of(StencilManifest.toJson(stencils, stickers), StencilManifest.CONTENT_TYPE));
-        addSettings(files, settingRepository.findAll());
+        StencilJson list = StencilJson.of(StencilManifest.list(stencils, stickers));
+        StencilJson settings = loadSettings(previousSettings);
 
         String size = String.format(Locale.ROOT, "%.1f MB", totalBytes / (1024.0 * 1024.0));
         LOG.info(() -> "Loaded " + stencils.size() + " stencils, " + stickers.size() + " stickers"
-                + (files.containsKey(StencilSettings.FILE_NAME) ? " and editor settings" : "") + " (" + size
+                + (settings != null ? " and editor settings" : "") + " (" + size
                 + ") from the database");
-        return files;
+        return new StencilData(list, settings, images);
     }
 
     private static boolean isSticker(FaceFrameStencil row) throws StencilException {
@@ -103,6 +102,9 @@ public class StencilDbLoader {
 
     private static void checkImage(String path, byte[] data, boolean sticker, long totalBytes)
             throws StencilException {
+        if (data == null) {
+            throw new StencilException(path + ": no image");
+        }
         if (data.length > MAX_FILE_BYTES) {
             throw new StencilException(path + ": larger than 1 MB");
         }
@@ -116,20 +118,30 @@ public class StencilDbLoader {
         }
     }
 
-    /** Settings only change how the editor behaves: broken ones must not cost the stencils. */
-    private static void addSettings(Map<String, StencilFile> files, List<FaceFrameSetting> settings) {
-        if (settings.isEmpty()) {
-            return;
+    /**
+     * Settings only change how the editor behaves: a database error or broken settings must not cost the stencils.
+     *
+     * @return the previous settings after a database error; {@code null} if there are none or they cannot be used
+     */
+    private StencilJson loadSettings(StencilJson previous) {
+        List<FaceFrameSetting> rows;
+        try {
+            rows = settingRepository.findAll();
+        } catch (RuntimeException e) {
+            LOG.warning(() -> "Settings not loaded from the database, "
+                    + (previous != null ? "the previous ones stay" : "the editor uses its own") + ": "
+                    + StencilException.rootMessage(e));
+            LOG.log(Level.FINE, "Settings load failure", e);
+            return previous;
+        }
+        if (rows.isEmpty()) {
+            return null;
         }
         try {
-            StencilSettings.Checked checked = StencilSettings.check(settings);
-            if (!checked.dropped().isEmpty()) {
-                LOG.warning(() -> "face_frame_setting: unknown or wrong type, left out: "
-                        + String.join(", ", checked.dropped()));
-            }
-            files.put(StencilSettings.FILE_NAME, StencilFile.of(checked.json(), StencilSettings.CONTENT_TYPE));
+            return StencilJson.of(StencilSettings.check(rows));
         } catch (StencilException e) {
             LOG.warning(() -> e.getMessage() + "; the editor uses its own settings");
+            return null;
         }
     }
 }

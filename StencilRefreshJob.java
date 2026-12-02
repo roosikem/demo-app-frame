@@ -1,12 +1,15 @@
 package com.demo.ejb.faceframe;
 
 import jakarta.annotation.PostConstruct;
+import jakarta.ejb.Lock;
+import jakarta.ejb.LockType;
 import jakarta.ejb.Singleton;
 import jakarta.ejb.Startup;
 import jakarta.ejb.TransactionAttribute;
 import jakarta.ejb.TransactionAttributeType;
 import jakarta.inject.Inject;
 
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -23,6 +26,8 @@ public class StencilRefreshJob {
 
     private static final Logger LOG = Logger.getLogger(StencilRefreshJob.class.getName());
 
+    private final AtomicBoolean running = new AtomicBoolean();
+
     @Inject
     StencilDbLoader loader;
 
@@ -36,27 +41,26 @@ public class StencilRefreshJob {
     }
 
     /**
-     * Loads everything again. Errors are logged, not thrown: the files already in the cache stay and the next call
-     * tries again.
+     * Loads everything again. Errors are logged, not thrown: the data already in the cache stays and the next call
+     * tries again. A call while another one is running is skipped. READ lock: otherwise that call would wait and
+     * then fail with a timeout.
      */
+    @Lock(LockType.READ)
     @TransactionAttribute(TransactionAttributeType.NOT_SUPPORTED)
     public void refresh() {
+        if (!running.compareAndSet(false, true)) {
+            LOG.info("Stencil refresh skipped, another one is still running");
+            return;
+        }
         try {
-            cache.store(loader.load());
+            cache.store(loader.load(cache.getSettings().orElse(null)));
         } catch (StencilException | RuntimeException e) {
             LOG.severe(() -> "Stencils not loaded from the database, "
                     + (cache.isLoaded() ? "the previous ones stay" : "only the built-in stencils are available")
-                    + "; the next refresh tries again: " + StencilException.printable(rootMessage(e)));
+                    + "; the next refresh tries again: " + StencilException.rootMessage(e));
             LOG.log(Level.FINE, "Stencil load failure", e);
+        } finally {
+            running.set(false);
         }
-    }
-
-    /** The database's own message, e.g. relation "..." does not exist; the outer ones only quote the query. */
-    private static String rootMessage(Throwable e) {
-        Throwable root = e;
-        while (root.getCause() != null) {
-            root = root.getCause();
-        }
-        return String.valueOf(root.getMessage());
     }
 }

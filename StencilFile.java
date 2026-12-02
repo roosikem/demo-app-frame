@@ -7,7 +7,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
 /**
- * A stencil image or the stencil manifest, as served to the browser. Immutable: the content is shared by all
+ * A stencil or sticker image, as served to the browser. Immutable: the content is shared by all
  * requests, so it is only handed out as a copy or written to a stream.
  */
 public final class StencilFile {
@@ -53,7 +53,7 @@ public final class StencilFile {
         return "StencilFile[" + contentType + ", " + data.length + " bytes, etag " + etag + "]";
     }
 
-    private static String hash(byte[] data) {
+    static String hash(byte[] data) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(data);
             return HexFormat.of().formatHex(digest, 0, 16);

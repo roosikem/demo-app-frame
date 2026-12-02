@@ -2,30 +2,36 @@ package com.demo.ejb.faceframe;
 
 import jakarta.enterprise.context.ApplicationScoped;
 
-import java.util.Map;
 import java.util.Optional;
 
 /**
- * In-memory store of the FaceFrame stencil files, filled by {@link StencilRefreshJob}.
+ * In-memory store of the FaceFrame stencils, settings and images, filled by {@link StencilRefreshJob}.
  */
 @ApplicationScoped
 public class StencilCache {
 
-    private volatile Map<String, StencilFile> files = Map.of();
-    private volatile boolean loaded;
+    /** {@code null} until loaded once. */
+    private volatile StencilData data;
 
-    /** Replaces all files at once. */
-    public void store(Map<String, StencilFile> newFiles) {
-        files = Map.copyOf(newFiles);
-        loaded = true;
+    /** Replaces everything at once. */
+    public void store(StencilData newData) {
+        data = newData;
     }
 
-    public Optional<StencilFile> get(String path) {
-        return Optional.ofNullable(files.get(path));
+    public Optional<StencilJson> getStencils() {
+        return Optional.ofNullable(data).map(StencilData::stencils);
     }
 
-    /** {@code false} until the files have been loaded once. */
+    public Optional<StencilJson> getSettings() {
+        return Optional.ofNullable(data).map(StencilData::settings);
+    }
+
+    public Optional<StencilFile> getImage(String path) {
+        return Optional.ofNullable(data).map(d -> d.images().get(path));
+    }
+
+    /** {@code false} until the data has been loaded once. */
     public boolean isLoaded() {
-        return loaded;
+        return data != null;
     }
 }
