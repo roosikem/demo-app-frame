@@ -14,6 +14,8 @@ public class FaceFrameSettingRepository {
     private EntityManager em;
 
     public List<FaceFrameSetting> findAll() {
-        return em.createNamedQuery(FaceFrameSetting.GET_ALL, FaceFrameSetting.class).getResultList();
+        return em.createNamedQuery(FaceFrameSetting.GET_ALL, FaceFrameSetting.class)
+                .setHint(StencilQueries.TIMEOUT_HINT, StencilQueries.TIMEOUT_MS)
+                .getResultList();
     }
 }

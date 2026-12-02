@@ -6,6 +6,7 @@ import com.demo.ejb.faceframe.repository.FaceFrameSettingRepository;
 import com.demo.ejb.faceframe.repository.FaceFrameStencilRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.json.JsonObject;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -52,19 +53,19 @@ public class StencilDbLoader {
     /**
      * @param previousSettings used again when the settings cannot be read from the database; may be {@code null}
      */
-    public StencilData load(StencilJson previousSettings) throws StencilException {
+    public StencilData load(StencilJson previousSettings) {
         Map<String, StencilFile> images = new HashMap<>();
-        List<Map<String, Object>> stencils = new ArrayList<>();
-        List<Map<String, Object>> stickers = new ArrayList<>();
+        List<JsonObject> stencils = new ArrayList<>();
+        List<JsonObject> stickers = new ArrayList<>();
         long totalBytes = 0;
 
         for (FaceFrameStencil row : stencilRepository.findActive()) {
             try {
                 boolean sticker = isSticker(row);
-                List<Map<String, Object>> list = sticker ? stickers : stencils;
+                List<JsonObject> list = sticker ? stickers : stencils;
                 requireRoom(list.size(), sticker ? MAX_STICKERS : MAX_STENCILS, sticker ? "stickers" : "stencils");
                 String path = (sticker ? STICKER_FOLDER : "") + row.getId() + ".png";
-                Map<String, Object> entry = sticker
+                JsonObject entry = sticker
                         ? StencilManifest.sticker(row, path)
                         : StencilManifest.stencil(row, path);
                 byte[] data = row.getImage();
@@ -141,6 +142,12 @@ public class StencilDbLoader {
             return StencilJson.of(StencilSettings.check(rows));
         } catch (StencilException e) {
             LOG.warning(() -> e.getMessage() + "; the editor uses its own settings");
+            return null;
+        } catch (RuntimeException e) {
+            // not expected after the checks; the stencils are still served
+            LOG.warning(() -> StencilSettings.FILE_NAME + " cannot be used ("
+                    + StencilException.rootMessage(e) + "); the editor uses its own settings");
+            LOG.log(Level.FINE, "Settings failure", e);
             return null;
         }
     }

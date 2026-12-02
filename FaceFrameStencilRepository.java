@@ -15,6 +15,8 @@ public class FaceFrameStencilRepository {
 
     /** Active stencils and stickers in display order, with their images. */
     public List<FaceFrameStencil> findActive() {
-        return em.createNamedQuery(FaceFrameStencil.GET_ACTIVE, FaceFrameStencil.class).getResultList();
+        return em.createNamedQuery(FaceFrameStencil.GET_ACTIVE, FaceFrameStencil.class)
+                .setHint(StencilQueries.TIMEOUT_HINT, StencilQueries.TIMEOUT_MS)
+                .getResultList();
     }
 }

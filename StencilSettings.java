@@ -2,13 +2,10 @@ package com.demo.ejb.faceframe;
 
 import com.demo.ejb.faceframe.entity.FaceFrameSetting;
 import jakarta.json.Json;
-import jakarta.json.bind.Jsonb;
-import jakarta.json.bind.JsonbBuilder;
+import jakarta.json.JsonObject;
 
 import java.nio.charset.StandardCharsets;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.StringJoiner;
 
 /**
@@ -32,7 +29,7 @@ final class StencilSettings {
     }
 
     /** One JSON object with a field per row. */
-    static Map<String, Object> check(List<FaceFrameSetting> settings) throws StencilException {
+    static JsonObject check(List<FaceFrameSetting> settings) throws StencilException {
         // the values are jsonb, so the database has already checked that each one is valid JSON
         StringJoiner json = new StringJoiner(",", "{", "}");
         for (FaceFrameSetting setting : settings) {
@@ -42,24 +39,13 @@ final class StencilSettings {
     }
 
     /**
-     * @throws StencilException when this is not a JSON object, or it is too large or nested too deep; the caller then serves no
-     *                          settings (the editor uses its own) and keeps the stencils
+     * @throws StencilException when this is not a JSON object, or it is too large or nested too deep; the caller then
+     *                          serves no settings (the editor uses its own) and keeps the stencils
      */
-    static Map<String, Object> check(String settings) throws StencilException {
+    static JsonObject check(String settings) throws StencilException {
         if (settings.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES) {
             throw new StencilException(FILE_NAME + ": larger than " + MAX_BYTES / 1024 + " KB");
         }
-        try (Jsonb jsonb = JsonbBuilder.create()) {
-            Map<?, ?> root = JsonObjects.parse(jsonb, settings, FILE_NAME);
-            Map<String, Object> result = new LinkedHashMap<>();
-            root.forEach((key, value) -> result.put(String.valueOf(key), value));
-            return result;
-        } catch (StencilException e) {
-            throw e;
-        } catch (Exception e) {
-            // JsonbException on broken input; Jsonb.close() declares Exception
-            throw new StencilException(FILE_NAME + ": not a valid JSON object ("
-                    + StencilException.printable(String.valueOf(e.getMessage())) + ")", e);
-        }
+        return JsonObjects.parse(settings, FILE_NAME);
     }
 }
