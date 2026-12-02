@@ -2,6 +2,7 @@ package com.demo.rest;
 
 import com.demo.ejb.faceframe.StencilCache;
 import com.demo.ejb.faceframe.StencilFile;
+import com.demo.ejb.faceframe.StencilJson;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
@@ -11,6 +12,7 @@ import jakarta.ws.rs.core.CacheControl;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.EntityTag;
 import jakarta.ws.rs.core.HttpHeaders;
+import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Request;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.StreamingOutput;
@@ -45,36 +47,53 @@ public class StencilResource {
     }
 
     @GET
-    @Path("{path: .+}")
-    public Response get(@PathParam("path") String path, @Context Request request) {
-        return cache.get(path)
-                .map(file -> respond(path, file, request))
-                .orElseGet(() -> Response.status(Response.Status.NOT_FOUND)
-                        .cacheControl(revalidated())
-                        .header(NOSNIFF_HEADER, NOSNIFF)
-                        .build());
+    @Path("stencils.json")
+    public Response getStencils(@Context Request request) {
+        return cache.getStencils().map(json -> respond(json, request)).orElseGet(StencilResource::notFound);
     }
 
-    private static Response respond(String path, StencilFile file, Request request) {
-        EntityTag etag = new EntityTag(file.etag());
-        CacheControl cacheControl = cacheControl(path);
-        Response.ResponseBuilder notModified = request.evaluatePreconditions(etag);
-        if (notModified != null) {
-            return notModified.cacheControl(cacheControl).header(NOSNIFF_HEADER, NOSNIFF).build();
+    @GET
+    @Path("face-frame-settings.json")
+    public Response getSettings(@Context Request request) {
+        return cache.getSettings().map(json -> respond(json, request)).orElseGet(StencilResource::notFound);
+    }
+
+    @GET
+    @Path("{path: .+}")
+    public Response getImage(@PathParam("path") String path, @Context Request request) {
+        return cache.getImage(path).map(image -> respond(image, request)).orElseGet(StencilResource::notFound);
+    }
+
+    /** Revalidated on every load, so new stencils and settings appear. */
+    private static Response respond(StencilJson json, Request request) {
+        EntityTag etag = new EntityTag(json.etag());
+        Response.ResponseBuilder response = request.evaluatePreconditions(etag);
+        if (response == null) {
+            response = Response.ok(json.content(), MediaType.APPLICATION_JSON_TYPE).tag(etag);
         }
-        return Response.ok((StreamingOutput) file::writeTo, file.contentType())
-                .header(HttpHeaders.CONTENT_LENGTH, file.size())
-                .tag(etag)
-                .cacheControl(cacheControl)
+        return response.cacheControl(revalidated()).header(NOSNIFF_HEADER, NOSNIFF).build();
+    }
+
+    /** Images are cached for a day. */
+    private static Response respond(StencilFile image, Request request) {
+        EntityTag etag = new EntityTag(image.etag());
+        Response.ResponseBuilder response = request.evaluatePreconditions(etag);
+        if (response == null) {
+            response = Response.ok((StreamingOutput) image::writeTo, image.contentType())
+                    .header(HttpHeaders.CONTENT_LENGTH, image.size())
+                    .tag(etag);
+        }
+        return response.cacheControl(cachedForADay()).header(NOSNIFF_HEADER, NOSNIFF).build();
+    }
+
+    private static Response notFound() {
+        return Response.status(Response.Status.NOT_FOUND)
+                .cacheControl(revalidated())
                 .header(NOSNIFF_HEADER, NOSNIFF)
                 .build();
     }
 
-    /** The JSON files are revalidated on every load so new stencils and settings appear; images are cached a day. */
-    private static CacheControl cacheControl(String path) {
-        if (path.endsWith(".json")) {
-            return revalidated();
-        }
+    private static CacheControl cachedForADay() {
         CacheControl cacheControl = new CacheControl();
         cacheControl.setPrivate(true);
         cacheControl.setMaxAge(IMAGE_MAX_AGE_SECONDS);

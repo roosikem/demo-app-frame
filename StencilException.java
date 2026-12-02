@@ -25,4 +25,13 @@ public class StencilException extends Exception {
         String cleaned = NOT_PRINTABLE.matcher(text).replaceAll("?");
         return cleaned.length() > MAX_NAME_IN_MESSAGE ? cleaned.substring(0, MAX_NAME_IN_MESSAGE) + "..." : cleaned;
     }
+
+    /** The database's own message, e.g. relation "..." does not exist; the outer ones only quote the query. */
+    static String rootMessage(Throwable e) {
+        Throwable root = e;
+        while (root.getCause() != null) {
+            root = root.getCause();
+        }
+        return printable(String.valueOf(root.getMessage()));
+    }
 }
