@@ -9,7 +9,11 @@ import jakarta.ejb.TransactionAttribute;
 import jakarta.ejb.TransactionAttributeType;
 import jakarta.inject.Inject;
 
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.time.Instant;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -26,7 +30,8 @@ public class StencilRefreshJob {
 
     private static final Logger LOG = Logger.getLogger(StencilRefreshJob.class.getName());
 
-    private final AtomicBoolean running = new AtomicBoolean();
+    /** start of the refresh that is running, {@code null} if none */
+    private final AtomicReference<Instant> running = new AtomicReference<>();
 
     @Inject
     StencilDbLoader loader;
@@ -37,7 +42,13 @@ public class StencilRefreshJob {
     @PostConstruct
     @TransactionAttribute(TransactionAttributeType.NOT_SUPPORTED)
     void onStart() {
-        refresh();
+        try {
+            refresh();
+        } catch (OutOfMemoryError e) {
+            // the application still starts, the next refresh tries again; other errors (e.g. a broken
+            // package) stop the deployment, as they should
+            LOG.log(Level.SEVERE, "Stencils not loaded at start, only the built-in stencils are available", e);
+        }
     }
 
     /**
@@ -48,19 +59,23 @@ public class StencilRefreshJob {
     @Lock(LockType.READ)
     @TransactionAttribute(TransactionAttributeType.NOT_SUPPORTED)
     public void refresh() {
-        if (!running.compareAndSet(false, true)) {
-            LOG.info("Stencil refresh skipped, another one is still running");
+        // the start of the running refresh, read in the same step (it may end right after)
+        Instant other = running.compareAndExchange(null, Instant.now());
+        if (other != null) {
+            LOG.warning(() -> "Stencil refresh skipped, the one started at "
+                    + LocalTime.ofInstant(other, ZoneId.systemDefault()).truncatedTo(ChronoUnit.SECONDS)
+                    + " is still running");
             return;
         }
         try {
             cache.store(loader.load(cache.getSettings().orElse(null)));
-        } catch (StencilException | RuntimeException e) {
+        } catch (RuntimeException e) {
             LOG.severe(() -> "Stencils not loaded from the database, "
                     + (cache.isLoaded() ? "the previous ones stay" : "only the built-in stencils are available")
                     + "; the next refresh tries again: " + StencilException.rootMessage(e));
             LOG.log(Level.FINE, "Stencil load failure", e);
         } finally {
-            running.set(false);
+            running.set(null);
         }
     }
 }

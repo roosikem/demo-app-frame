@@ -1,11 +1,13 @@
 package com.demo.ejb.faceframe;
 
 import com.demo.ejb.faceframe.entity.FaceFrameStencil;
+import jakarta.json.Json;
+import jakarta.json.JsonArrayBuilder;
+import jakarta.json.JsonObject;
+import jakarta.json.JsonObjectBuilder;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
@@ -45,45 +47,50 @@ final class StencilManifest {
     }
 
     /** @param file path of the image, as in the request of the browser */
-    static Map<String, Object> stencil(FaceFrameStencil row, String file) throws StencilException {
+    static JsonObject stencil(FaceFrameStencil row, String file) throws StencilException {
         if (row.getId() == null || !SAFE_ID.matcher(row.getId()).matches()) {
             throw new StencilException(
                     "id must start with img- and contain only A-Z, a-z, 0-9, _ and - (max. 64 characters)");
         }
-        Map<String, Object> stencil = entry(row, file);
-        stencil.put("category", text(row.getCategory(), MAX_CATEGORY, "category"));
+        JsonObjectBuilder stencil = entry(row, file);
+        stencil.add("category", text(row.getCategory(), MAX_CATEGORY, "category"));
         List<String> tags = tags(row.getTags());
         if (!tags.isEmpty()) {
-            stencil.put("tags", tags);
+            stencil.add("tags", Json.createArrayBuilder(tags));
         }
-        return stencil;
+        return stencil.build();
     }
 
     /** @param file path of the image, as in the request of the browser */
-    static Map<String, Object> sticker(FaceFrameStencil row, String file) throws StencilException {
+    static JsonObject sticker(FaceFrameStencil row, String file) throws StencilException {
         if (row.getId() == null || !SAFE_STICKER_ID.matcher(row.getId()).matches()) {
             throw new StencilException("id must contain only A-Z, a-z, 0-9, _ and - (max. 64 characters)");
         }
-        return entry(row, file);
+        return entry(row, file).build();
     }
 
-    static Map<String, Object> list(List<Map<String, Object>> stencils, List<Map<String, Object>> stickers) {
-        // LinkedHashMap: the fields are written in this order
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("version", VERSION);
-        result.put("stencils", stencils);
+    static JsonObject list(List<JsonObject> stencils, List<JsonObject> stickers) {
+        // the fields are written in this order
+        JsonObjectBuilder result = Json.createObjectBuilder()
+                .add("version", VERSION)
+                .add("stencils", array(stencils));
         if (!stickers.isEmpty()) {
-            result.put("stickers", stickers);
+            result.add("stickers", array(stickers));
         }
-        return result;
+        return result.build();
     }
 
-    private static Map<String, Object> entry(FaceFrameStencil row, String file) throws StencilException {
-        Map<String, Object> entry = new LinkedHashMap<>();
-        entry.put("id", row.getId());
-        entry.put("file", file);
-        entry.put("label", text(row.getLabel(), MAX_LABEL, "label"));
-        return entry;
+    private static JsonArrayBuilder array(List<JsonObject> entries) {
+        JsonArrayBuilder array = Json.createArrayBuilder();
+        entries.forEach(array::add);
+        return array;
+    }
+
+    private static JsonObjectBuilder entry(FaceFrameStencil row, String file) throws StencilException {
+        return Json.createObjectBuilder()
+                .add("id", row.getId())
+                .add("file", file)
+                .add("label", text(row.getLabel(), MAX_LABEL, "label"));
     }
 
     /** Comma separated; empty parts are skipped. */

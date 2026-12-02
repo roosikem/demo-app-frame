@@ -1,12 +1,14 @@
 package com.demo.ejb.faceframe;
 
-import jakarta.json.bind.Jsonb;
+import jakarta.json.Json;
+import jakarta.json.JsonObject;
+import jakarta.json.JsonReader;
 
-import java.util.Map;
+import java.io.StringReader;
 
 /**
- * Reads the settings JSON into plain maps and lists with JSON-B. That keeps the JSON types (text, number,
- * true/false), so the editor gets the values as they are in the table.
+ * Reads the settings JSON with JSON-P. The values keep their JSON types (text, number, true/false), so the editor
+ * gets them as they are in the table.
  */
 final class JsonObjects {
 
@@ -20,18 +22,21 @@ final class JsonObjects {
      * @param fileName the name served to the browser, for the messages
      * @return the top-level object
      */
-    static Map<?, ?> parse(Jsonb jsonb, String json, String fileName) throws StencilException {
+    static JsonObject parse(String json, String fileName) throws StencilException {
         requireShallowSingleObject(json, fileName);
-        Object root = jsonb.fromJson(json, Object.class);
-        if (!(root instanceof Map<?, ?> object)) {
-            throw new StencilException(fileName + ": not a valid JSON object");
+        try (JsonReader reader = Json.createReader(new StringReader(json))) {
+            return reader.readObject();
+        } catch (RuntimeException e) {
+            // JsonParsingException on broken JSON, JsonException when it is not an object, UnsupportedOperationException
+            // from Parsson for a number of more than 1100 characters
+            throw new StencilException(fileName + ": not a valid JSON object ("
+                    + StencilException.printable(String.valueOf(e.getMessage())) + ")", e);
         }
-        return object;
     }
 
     /**
      * Before the parser sees the JSON: counts brackets outside of strings, and requires that nothing but white
-     * space follows the first value (JSON-B would ignore text after the end).
+     * space follows the first value (JsonReader.readObject() would ignore text after the end).
      */
     private static void requireShallowSingleObject(String json, String fileName) throws StencilException {
         int depth = 0;
