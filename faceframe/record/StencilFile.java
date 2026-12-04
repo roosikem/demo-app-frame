@@ -1,16 +1,19 @@
-package com.demo.ejb.faceframe;
+package com.demo.ejb.faceframe.record;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
 /**
- * A stencil or sticker image, as served to the browser. Immutable: the content is shared by all
- * requests, so it is only handed out as a copy or written to a stream.
+ * A file as served to the browser: a stencil or sticker image, stencils.json or face-frame-settings.json. Immutable:
+ * the content is shared by all requests, so it is only handed out as a copy or written to a stream.
  */
 public final class StencilFile {
+
+    private static final String JSON = "application/json;charset=UTF-8";
 
     private final byte[] data;
     private final String contentType;
@@ -24,6 +27,16 @@ public final class StencilFile {
 
     public static StencilFile of(byte[] data, String contentType) {
         return new StencilFile(data, contentType);
+    }
+
+    /** JSON text, sent as it is (UTF-8); the entity tag is made from exactly these bytes. */
+    public static StencilFile json(String text) {
+        return new StencilFile(text.getBytes(StandardCharsets.UTF_8), JSON);
+    }
+
+    /** The content as text, e.g. to look at a JSON file in the debugger or a test. */
+    public String text() {
+        return new String(data, StandardCharsets.UTF_8);
     }
 
     /** Media type, e.g. {@code image/png}. */
@@ -53,7 +66,7 @@ public final class StencilFile {
         return "StencilFile[" + contentType + ", " + data.length + " bytes, etag " + etag + "]";
     }
 
-    static String hash(byte[] data) {
+    private static String hash(byte[] data) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(data);
             return HexFormat.of().formatHex(digest, 0, 16);
