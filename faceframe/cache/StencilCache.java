@@ -1,4 +1,7 @@
-package com.demo.ejb.faceframe;
+package com.demo.ejb.faceframe.cache;
+
+import com.demo.ejb.faceframe.record.StencilData;
+import com.demo.ejb.faceframe.record.StencilFile;
 
 import jakarta.enterprise.context.ApplicationScoped;
 
@@ -18,11 +21,11 @@ public class StencilCache {
         data = newData;
     }
 
-    public Optional<StencilJson> getStencils() {
+    public Optional<StencilFile> getStencils() {
         return Optional.ofNullable(data).map(StencilData::stencils);
     }
 
-    public Optional<StencilJson> getSettings() {
+    public Optional<StencilFile> getSettings() {
         return Optional.ofNullable(data).map(StencilData::settings);
     }
 

@@ -1,4 +1,4 @@
-package com.demo.ejb.faceframe;
+package com.demo.ejb.faceframe.exception;
 
 import java.util.regex.Pattern;
 
@@ -21,13 +21,13 @@ public class StencilException extends Exception {
     }
 
     /** Texts from the database can contain anything: no line breaks or control characters in the log, and kept short. */
-    static String printable(String text) {
+    public static String printable(String text) {
         String cleaned = NOT_PRINTABLE.matcher(text).replaceAll("?");
         return cleaned.length() > MAX_NAME_IN_MESSAGE ? cleaned.substring(0, MAX_NAME_IN_MESSAGE) + "..." : cleaned;
     }
 
     /** The database's own message, e.g. relation "..." does not exist; the outer ones only quote the query. */
-    static String rootMessage(Throwable e) {
+    public static String rootMessage(Throwable e) {
         Throwable root = e;
         while (root.getCause() != null) {
             root = root.getCause();

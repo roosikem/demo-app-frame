@@ -17,14 +17,15 @@ import java.sql.Types;
 @Entity
 @Table(name = "FACE_FRAME_STENCIL")
 @NamedQueries(value = {
-        @NamedQuery(name = FaceFrameStencil.GET_ACTIVE, query = "SELECT s FROM FaceFrameStencil s WHERE s.active = true ORDER BY s.sortOrder, s.id")})
+        @NamedQuery(name = FaceFrameStencil.GET_ACTIVE, query = "SELECT s FROM FaceFrameStencil s WHERE s.active = true AND s.kind = :kind ORDER BY s.sortOrder, s.id")})
 public class FaceFrameStencil {
 
     public static final String GET_ACTIVE = "FaceFrameStencil.getActive";
 
+    /** bigint from the database sequence; the editor gets it as text, e.g. "12" */
     @Id
     @Column(name = "id")
-    private String id;
+    private Long id;
 
     /** stencil or sticker */
     @Column(name = "kind")
@@ -56,7 +57,7 @@ public class FaceFrameStencil {
     protected FaceFrameStencil() {
     }
 
-    public FaceFrameStencil(String id, String kind, String label, String category, String tags, byte[] image) {
+    public FaceFrameStencil(Long id, String kind, String label, String category, String tags, byte[] image) {
         this.id = id;
         this.kind = kind;
         this.label = label;
@@ -65,7 +66,7 @@ public class FaceFrameStencil {
         this.image = image;
     }
 
-    public String getId() {
+    public Long getId() {
         return id;
     }
 

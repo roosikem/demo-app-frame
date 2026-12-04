@@ -1,4 +1,7 @@
-package com.demo.ejb.faceframe;
+package com.demo.ejb.faceframe.cache;
+
+import com.demo.ejb.faceframe.exception.StencilException;
+import com.demo.ejb.faceframe.service.FaceFrameService;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.ejb.Lock;
@@ -34,7 +37,7 @@ public class StencilRefreshJob {
     private final AtomicReference<Instant> running = new AtomicReference<>();
 
     @Inject
-    StencilDbLoader loader;
+    FaceFrameService loader;
 
     @Inject
     StencilCache cache;
@@ -53,8 +56,8 @@ public class StencilRefreshJob {
 
     /**
      * Loads everything again. Errors are logged, not thrown: the data already in the cache stays and the next call
-     * tries again. A call while another one is running is skipped. READ lock: otherwise that call would wait and
-     * then fail with a timeout.
+     * tries again. A call while another one is running is skipped (also while a refresh waits for a table lock: the
+     * queries have no timeout). READ lock: otherwise that call would wait and then fail with a timeout.
      */
     @Lock(LockType.READ)
     @TransactionAttribute(TransactionAttributeType.NOT_SUPPORTED)

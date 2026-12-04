@@ -1,4 +1,6 @@
-package com.demo.ejb.faceframe;
+package com.demo.ejb.faceframe.validator;
+
+import com.demo.ejb.faceframe.exception.StencilException;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -18,9 +20,9 @@ import javax.imageio.stream.MemoryCacheImageInputStream;
  * Validates stencil and sticker images: complete PNG file structure, size and transparency, then decodes the image
  * once so damaged image data is found at load time and not in the browser.
  */
-final class StencilImage {
+public final class StencilImage {
 
-    static final String CONTENT_TYPE = "image/png";
+    public static final String CONTENT_TYPE = "image/png";
 
     /** Stencil template size: square canvas, frame inside a radius of 504 px around the centre. */
     private static final int REQUIRED_SIZE_PX = 1024;
@@ -37,12 +39,12 @@ final class StencilImage {
     private StencilImage() {
     }
 
-    static void validate(String path, byte[] data) throws StencilException {
+    public static void validate(String path, byte[] data) throws StencilException {
         validate(path, data, (width, height) -> width == REQUIRED_SIZE_PX && height == REQUIRED_SIZE_PX,
                 "must be " + REQUIRED_SIZE_PX + " x " + REQUIRED_SIZE_PX);
     }
 
-    static void validateSticker(String path, byte[] data) throws StencilException {
+    public static void validateSticker(String path, byte[] data) throws StencilException {
         validate(path, data,
                 (width, height) -> width == height && width >= STICKER_MIN_PX && width <= STICKER_MAX_PX,
                 "must be square, " + STICKER_MIN_PX + " to " + STICKER_MAX_PX + " px");
