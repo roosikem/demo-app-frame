@@ -18,7 +18,7 @@ import jakarta.ws.rs.core.StreamingOutput;
 
 /**
  * Serves the FaceFrame stencils from {@link StencilCache}: {@code GET /api/face-frame/stencils/stencils.json},
- * {@code .../face-frame-settings.json} (when there are settings) and {@code GET /api/face-frame/stencils/{file}}.
+ * {@code .../face-frame-settings.json} (when there are settings) and {@code GET /api/face-frame/stencils/image/{id}.png}.
  * The app runs behind a login, so every answer is {@code private}: only the user's browser may cache it, never a
  * shared proxy or CDN.
  */
@@ -57,10 +57,11 @@ public class StencilResource {
         return cache.getSettings().map(json -> respond(json, request, revalidated())).orElseGet(StencilResource::notFound);
     }
 
+    /** Only image/12.png (stencil or sticker, id digits only); JAX-RS answers 404 for every other path. */
     @GET
-    @Path("{path: .+}")
-    public Response getImage(@PathParam("path") String path, @Context Request request) {
-        return cache.getImage(path).map(image -> respond(image, request, cachedForADay()))
+    @Path("image/{id: [1-9][0-9]{0,18}}.png")
+    public Response getImage(@PathParam("id") String id, @Context Request request) {
+        return cache.getImage(id).map(image -> respond(image, request, cachedForADay()))
                 .orElseGet(StencilResource::notFound);
     }
 

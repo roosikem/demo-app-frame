@@ -7,7 +7,7 @@ import java.util.Map;
  *
  * @param stencils the list of stencils and stickers ({@code stencils.json})
  * @param settings the editor settings ({@code face-frame-settings.json}), {@code null} if there are none
- * @param images   the PNG images by path, e.g. {@code 12.png} or {@code stickers/13.png}
+ * @param images   the PNG images by id, e.g. {@code 12} (stencils and stickers have different ids)
  */
 public record StencilData(StencilFile stencils, StencilFile settings, Map<String, StencilFile> images) {
 

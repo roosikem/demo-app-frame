@@ -34,7 +34,8 @@ import java.util.logging.Logger;
 @ApplicationScoped
 public class FaceFrameService {
 
-    private static final String STICKER_FOLDER = "stickers/";
+    /** Stencils and stickers share the id space (one primary key), so all images are in one folder. */
+    private static final String IMAGE_FOLDER = "image/";
     static final int MAX_STENCILS = 200;
     static final int MAX_STICKERS = 100;
     static final int MAX_FILE_BYTES = 1024 * 1024;
@@ -80,7 +81,7 @@ public class FaceFrameService {
                 int count = sticker ? stickers.size() : stencils.size();
                 requireRoom(count, sticker ? MAX_STICKERS : MAX_STENCILS, sticker ? "stickers" : "stencils");
                 String id = StencilValidator.id(row);
-                String path = (sticker ? STICKER_FOLDER : "") + id + ".png";
+                String path = IMAGE_FOLDER + id + ".png";
                 // texts first, then the image (as before): a row is left out at its first problem
                 StickerEntry stickerEntry = sticker ? new StickerEntry(id, path, StencilValidator.label(row)) : null;
                 StencilEntry stencilEntry = sticker ? null : new StencilEntry(id, path, StencilValidator.label(row),
@@ -88,7 +89,7 @@ public class FaceFrameService {
                 byte[] data = row.getImage();
                 checkImage(path, data, sticker, totalBytes);
                 totalBytes += data.length;
-                images.put(path, StencilFile.of(data, StencilImage.CONTENT_TYPE));
+                images.put(id, StencilFile.of(data, StencilImage.CONTENT_TYPE));
                 if (sticker) {
                     stickers.add(stickerEntry);
                 } else {

@@ -29,8 +29,9 @@ public class StencilCache {
         return Optional.ofNullable(data).map(StencilData::settings);
     }
 
-    public Optional<StencilFile> getImage(String path) {
-        return Optional.ofNullable(data).map(d -> d.images().get(path));
+    /** @param id the row id, e.g. {@code "12"}, for a stencil or a sticker */
+    public Optional<StencilFile> getImage(String id) {
+        return Optional.ofNullable(data).map(d -> d.images().get(id));
     }
 
     /** {@code false} until the data has been loaded once. */
