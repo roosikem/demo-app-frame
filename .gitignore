@@ -1,0 +1,9 @@
+# local and build files
+.DS_Store
+.idea/
+*.iml
+.env
+.env.*
+!.env.example
+*.log
+combined_output.txt
