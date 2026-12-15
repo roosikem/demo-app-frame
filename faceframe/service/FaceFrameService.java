@@ -6,7 +6,6 @@ import com.demo.ejb.faceframe.record.StencilData;
 import com.demo.ejb.faceframe.record.StencilEntry;
 import com.demo.ejb.faceframe.record.StencilFile;
 import com.demo.ejb.faceframe.record.StencilList;
-import com.demo.ejb.faceframe.record.StickerEntry;
 import com.demo.ejb.faceframe.repository.FaceFrameSettingRepository;
 import com.demo.ejb.faceframe.repository.FaceFrameStencilRepository;
 import com.demo.ejb.faceframe.validator.StencilImage;
@@ -69,7 +68,7 @@ public class FaceFrameService {
     public StencilData load(StencilFile previousSettings) {
         Map<String, StencilFile> images = new HashMap<>();
         List<StencilEntry> stencils = new ArrayList<>();
-        List<StickerEntry> stickers = new ArrayList<>();
+        List<StencilEntry> stickers = new ArrayList<>();
         long totalBytes = 0;
 
         // one row more than the limit, so "more than 200 stencils" is logged; rows after that are not read
@@ -82,19 +81,17 @@ public class FaceFrameService {
                 requireRoom(count, sticker ? MAX_STICKERS : MAX_STENCILS, sticker ? "stickers" : "stencils");
                 String id = StencilValidator.id(row);
                 String path = IMAGE_FOLDER + id + ".png";
-                // texts first, then the image (as before): a row is left out at its first problem
-                StickerEntry stickerEntry = sticker ? new StickerEntry(id, path, StencilValidator.label(row)) : null;
-                StencilEntry stencilEntry = sticker ? null : new StencilEntry(id, path, StencilValidator.label(row),
-                        StencilValidator.category(row), StencilValidator.tags(row));
+                // texts first, then the image (as before): a row is left out at its first problem; a sticker has
+                // no category and no tags
+                StencilEntry entry = sticker
+                        ? new StencilEntry(id, path, StencilValidator.label(row), null, null)
+                        : new StencilEntry(id, path, StencilValidator.label(row), StencilValidator.category(row),
+                                StencilValidator.tags(row));
                 byte[] data = row.getImage();
                 checkImage(path, data, sticker, totalBytes);
                 totalBytes += data.length;
                 images.put(id, StencilFile.of(data, StencilImage.CONTENT_TYPE));
-                if (sticker) {
-                    stickers.add(stickerEntry);
-                } else {
-                    stencils.add(stencilEntry);
-                }
+                (sticker ? stickers : stencils).add(entry);
             } catch (StencilException e) {
                 LOG.warning(() -> "face_frame_stencil, id " + row.getId() + " left out: "
                         + e.getMessage());

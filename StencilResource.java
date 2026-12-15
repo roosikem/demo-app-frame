@@ -18,7 +18,8 @@ import jakarta.ws.rs.core.StreamingOutput;
 
 /**
  * Serves the FaceFrame stencils from {@link StencilCache}: {@code GET /api/face-frame/stencils/stencils.json},
- * {@code .../face-frame-settings.json} (when there are settings) and {@code GET /api/face-frame/stencils/image/{id}.png}.
+ * {@code .../face-frame-settings.json} ({@code {}} when there are none) and
+ * {@code GET /api/face-frame/stencils/image/{id}.png}.
  * The app runs behind a login, so every answer is {@code private}: only the user's browser may cache it, never a
  * shared proxy or CDN.
  */
@@ -29,6 +30,8 @@ public class StencilResource {
     private static final int IMAGE_MAX_AGE_SECONDS = 24 * 60 * 60;
     private static final String NOSNIFF_HEADER = "X-Content-Type-Options";
     private static final String NOSNIFF = "nosniff";
+    /** settings are optional: none, invalid, too large or not loaded yet give {} and the editor uses its own */
+    private static final StencilFile NO_SETTINGS = StencilFile.json("{}");
 
     private final StencilCache cache;
 
@@ -54,7 +57,7 @@ public class StencilResource {
     @GET
     @Path("face-frame-settings.json")
     public Response getSettings(@Context Request request) {
-        return cache.getSettings().map(json -> respond(json, request, revalidated())).orElseGet(StencilResource::notFound);
+        return respond(cache.getSettings().orElse(NO_SETTINGS), request, revalidated());
     }
 
     /** Only image/12.png (stencil or sticker, id digits only); JAX-RS answers 404 for every other path. */

@@ -10,7 +10,7 @@ import java.util.List;
  * @param stickers {@code null} when there are none (then left out of the JSON)
  */
 @JsonbPropertyOrder({"version", "stencils", "stickers"})
-public record StencilList(int version, List<StencilEntry> stencils, List<StickerEntry> stickers) {
+public record StencilList(int version, List<StencilEntry> stencils, List<StencilEntry> stickers) {
 
     public static final int VERSION = 1;
 }
